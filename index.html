@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Staff Master - Surgical Practice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.2/build/cjs/vexflow.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .staff-container canvas { max-width: 100%; height: auto !important; }
+        .note-btn { transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1); }
+        .note-btn:active { transform: scale(0.95); }
+        .correct-pulse { animation: pulseGreen 0.4s ease-out; }
+        .wrong-shake { animation: shake 0.4s ease-in-out; }
+        @keyframes pulseGreen {
+            0% { background-color: #dcfce7; }
+            100% { background-color: transparent; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800">
+
+<div id="app" class="max-w-4xl mx-auto p-4 md:p-8">
+    <!-- Header -->
+    <header class="flex justify-between items-center mb-8">
+        <div>
+            <h1 class="text-3xl font-bold tracking-tight text-slate-900">Staff Master</h1>
+            <p class="text-slate-500">Targeted Note Recognition & Latency Tracking</p>
+        </div>
+        <div id="status-bar" class="hidden flex items-center gap-4 bg-white px-4 py-2 rounded-full shadow-sm border border-slate-100">
+            <span id="progress-text" class="text-sm font-semibold text-blue-600">0/20</span>
+            <div class="h-2 w-24 bg-slate-100 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- SETUP VIEW -->
+    <div id="setup-view" class="space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Configuration -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+                <div class="flex items-center justify-between border-b pb-2">
+                    <h2 class="text-lg font-semibold">Configuration</h2>
+                    <div class="flex items-center gap-2 text-slate-400">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        <span class="text-xs font-medium">Piano Sound Enabled</span>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-2">Clef</label>
+                    <div class="flex gap-2">
+                        <button onclick="setConfig('clef', 'treble')" class="clef-opt flex-1 py-2 px-4 rounded-lg border-2 border-slate-100 bg-slate-50 hover:bg-slate-100 transition-colors" data-val="treble">Treble</button>
+                        <button onclick="setConfig('clef', 'bass')" class="clef-opt flex-1 py-2 px-4 rounded-lg border-2 border-slate-100 bg-slate-50 hover:bg-slate-100 transition-colors" data-val="bass">Bass</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-2">Position Filter</label>
+                    <div class="flex gap-2">
+                        <button onclick="setConfig('filter', 'all')" class="filter-opt flex-1 py-2 text-sm rounded-lg border-2 border-slate-100 bg-slate-50 hover:bg-slate-100 transition-colors" data-val="all">All</button>
+                        <button onclick="setConfig('filter', 'line')" class="filter-opt flex-1 py-2 text-sm rounded-lg border-2 border-slate-100 bg-slate-50 hover:bg-slate-100 transition-colors" data-val="line">Lines</button>
+                        <button onclick="setConfig('filter', 'space')" class="filter-opt flex-1 py-2 text-sm rounded-lg border-2 border-slate-100 bg-slate-50 hover:bg-slate-100 transition-colors" data-val="space">Spaces</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-slate-600 mb-2">Session Size</label>
+                    <select id="session-size" onchange="setConfig('sessionSize', parseInt(this.value))" class="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="10">10 Notes</option>
+                        <option value="20" selected>20 Notes</option>
+                        <option value="50">50 Notes</option>
+                        <option value="100">100 Notes</option>
+                    </select>
+                </div>
+
+                <button onclick="startSession()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="play" class="w-5 h-5"></i> Start Session
+                </button>
+            </div>
+
+            <!-- Range Selector -->
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                <h2 class="text-lg font-semibold border-b pb-2 mb-4">Practice Range</h2>
+                <div id="range-preview" class="flex-1 staff-container flex items-center justify-center bg-slate-50 rounded-xl mb-4 border border-dashed border-slate-200 overflow-hidden">
+                    <!-- VexFlow Range Preview Rendered Here -->
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-2">
+                        <p class="text-xs font-bold text-slate-400 uppercase text-center">Lower Bound</p>
+                        <div class="flex justify-center items-center gap-4 bg-slate-100 rounded-lg p-2">
+                            <button onclick="adjustRange('lower', -1)" class="p-2 hover:bg-white rounded-md shadow-sm transition-all"><i data-lucide="chevron-down"></i></button>
+                            <span id="label-lower" class="w-12 text-center font-mono font-bold text-blue-600">--</span>
+                            <button onclick="adjustRange('lower', 1)" class="p-2 hover:bg-white rounded-md shadow-sm transition-all"><i data-lucide="chevron-up"></i></button>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <p class="text-xs font-bold text-slate-400 uppercase text-center">Upper Bound</p>
+                        <div class="flex justify-center items-center gap-4 bg-slate-100 rounded-lg p-2">
+                            <button onclick="adjustRange('upper', -1)" class="p-2 hover:bg-white rounded-md shadow-sm transition-all"><i data-lucide="chevron-down"></i></button>
+                            <span id="label-upper" class="w-12 text-center font-mono font-bold text-blue-600">--</span>
+                            <button onclick="adjustRange('upper', 1)" class="p-2 hover:bg-white rounded-md shadow-sm transition-all"><i data-lucide="chevron-up"></i></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRACTICE VIEW -->
+    <div id="practice-view" class="hidden space-y-8 animate-in fade-in duration-500">
+        <div class="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
+            <div id="main-staff" class="staff-container h-64 flex items-center justify-center bg-white p-4">
+                <!-- VexFlow Active Note Rendered Here -->
+            </div>
+            <div id="feedback-display" class="h-2 w-full bg-transparent"></div>
+        </div>
+
+        <div class="grid grid-cols-4 md:grid-cols-7 gap-3">
+            <button onclick="checkAnswer(0)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">Do</button>
+            <button onclick="checkAnswer(1)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">Re</button>
+            <button onclick="checkAnswer(2)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">Mi</button>
+            <button onclick="checkAnswer(3)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">Fa</button>
+            <button onclick="checkAnswer(4)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">Sol</button>
+            <button onclick="checkAnswer(5)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">La</button>
+            <button onclick="checkAnswer(6)" class="note-btn bg-white border-2 border-slate-200 p-4 rounded-2xl shadow-sm hover:border-blue-500 font-bold text-lg md:text-xl active:bg-blue-50">Si</button>
+        </div>
+    </div>
+
+    <!-- RESULTS VIEW -->
+    <div id="results-view" class="hidden space-y-6">
+        <div class="bg-blue-600 text-white p-8 rounded-3xl shadow-xl flex flex-col md:flex-row justify-between items-center gap-6">
+            <div class="text-center md:text-left">
+                <p class="text-blue-100 text-sm font-semibold uppercase tracking-wider">Session Average</p>
+                <h3 id="avg-latency" class="text-5xl font-bold">0ms</h3>
+            </div>
+            <div class="flex gap-4">
+                <button onclick="resetApp()" class="px-6 py-3 bg-white text-blue-600 font-bold rounded-xl shadow hover:bg-blue-50 transition-all">New Session</button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-4 border-b bg-slate-50">
+                <h4 class="font-bold text-slate-700 uppercase text-xs tracking-widest text-slate-500">Performance Summary per Note</h4>
+            </div>
+            <div class="max-h-[400px] overflow-y-auto custom-scrollbar">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-white sticky top-0 border-b">
+                        <tr>
+                            <th class="p-4 text-slate-400 font-semibold">Note & Octave</th>
+                            <th class="p-4 text-slate-400 font-semibold">Staff Pos</th>
+                            <th class="p-4 text-slate-400 font-semibold">Avg Latency</th>
+                            <th class="p-4 text-slate-400 font-semibold">Success Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logs-body">
+                        <!-- Rows populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { Renderer, Stave, StaveNote, Voice, Formatter, Accidental } = Vex.Flow;
+
+    // --- State Constants ---
+    const solfege = ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'];
+    const noteNames = ['c', 'd', 'e', 'f', 'g', 'a', 'b'];
+    const chromaticOffsets = [0, 2, 4, 5, 7, 9, 11]; 
+    
+    const config = {
+        clef: 'treble',
+        lowerBound: 28, // C4
+        upperBound: 35, // C5
+        filter: 'all',
+        sessionSize: 20
+    };
+
+    let session = {
+        active: false,
+        notes: [],
+        currentIndex: 0,
+        startTime: 0,
+        results: [],
+        attempts: 0
+    };
+
+    // --- Enhanced Audio Engine (Piano Simulation) ---
+    let audioCtx = null;
+    let masterGain = null;
+    let reverbConvolver = null;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            masterGain = audioCtx.createGain();
+            masterGain.connect(audioCtx.destination);
+            masterGain.gain.setValueAtTime(0.8, audioCtx.currentTime);
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    /**
+     * Synthesize a piano-like tone using Additive Synthesis.
+     * Layers several sine waves (harmonics) with sharp attacks 
+     * and differing decay lengths to simulate a piano string.
+     */
+    function playNote(step) {
+        if (!audioCtx) return;
+        
+        const octave = Math.floor(step / 7);
+        const solIndex = step % 7;
+        const midi = (octave + 1) * 12 + chromaticOffsets[solIndex];
+        const freq = 440 * Math.pow(2, (midi - 69) / 12);
+        const now = audioCtx.currentTime;
+
+        // Configuration for the harmonics (Partial frequency, volume, decay time)
+        const partials = [
+            { f: 1, v: 0.6, d: 1.8, type: 'sine' },      // Fundamental
+            { f: 2, v: 0.2, d: 1.2, type: 'sine' },      // 1st Harmonic
+            { f: 3, v: 0.1, d: 0.8, type: 'sine' },      // 2nd Harmonic
+            { f: 4, v: 0.05, d: 0.4, type: 'sine' },     // 3rd Harmonic
+            { f: 1.01, v: 0.1, d: 0.1, type: 'triangle' } // Hammer strike (detuned for "wood" effect)
+        ];
+
+        partials.forEach(p => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = p.type;
+            osc.frequency.setValueAtTime(freq * p.f, now);
+            
+            // AD Envelope
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(p.v, now + 0.005); // Rapid Attack
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + p.d); // Long natural decay
+            
+            osc.connect(gain);
+            gain.connect(masterGain);
+            
+            osc.start(now);
+            osc.stop(now + p.d);
+        });
+    }
+
+    // --- Logic Helpers ---
+
+    function getNoteInfo(step) {
+        const solfegeIndex = step % 7;
+        const name = noteNames[solfegeIndex];
+        const octave = Math.floor(step / 7);
+        const key = `${name}/${octave}`;
+        return { step, name, octave, key, solfegeIndex };
+    }
+
+    function isLineNote(step) {
+        return step % 2 === 0;
+    }
+
+    // --- Rendering Logic ---
+    function renderStaff(elementId, notesData, clef, width = 250) {
+        const div = document.getElementById(elementId);
+        div.innerHTML = "";
+        const renderer = new Renderer(div, Renderer.Backends.SVG);
+        renderer.resize(width, 180);
+        const context = renderer.getContext();
+        
+        const stave = new Stave(10, 30, width - 20);
+        stave.addClef(clef).setContext(context).draw();
+
+        const processedNotes = notesData.map(d => {
+            return new StaveNote({ clef: clef, keys: [d.key], duration: "q" });
+        });
+
+        if (processedNotes.length > 0) {
+            const voice = new Voice({ num_beats: processedNotes.length, beat_value: 4 });
+            voice.addTickables(processedNotes);
+            new Formatter().joinVoices([voice]).format([voice], width - 100);
+            voice.draw(context, stave);
+        }
+    }
+
+    function setConfig(key, val) {
+        config[key] = val;
+        if (key === 'clef') {
+            if (val === 'bass' && config.lowerBound >= 28) {
+                config.lowerBound = 14; 
+                config.upperBound = 28;
+            } else if (val === 'treble' && config.upperBound <= 28) {
+                config.lowerBound = 28; 
+                config.upperBound = 42; 
+            }
+        }
+        updateUI();
+        renderRangePreview();
+    }
+
+    function adjustRange(bound, dir) {
+        if (bound === 'lower') {
+            const newVal = config.lowerBound + dir;
+            if (newVal < config.upperBound && newVal >= 7) config.lowerBound = newVal;
+        } else {
+            const newVal = config.upperBound + dir;
+            if (newVal > config.lowerBound && newVal <= 70) config.upperBound = newVal;
+        }
+        updateUI();
+        renderRangePreview();
+    }
+
+    function updateUI() {
+        document.querySelectorAll('.clef-opt').forEach(el => {
+            el.classList.toggle('border-blue-500', el.dataset.val === config.clef);
+            el.classList.toggle('bg-blue-50', el.dataset.val === config.clef);
+        });
+        document.querySelectorAll('.filter-opt').forEach(el => {
+            el.classList.toggle('border-blue-500', el.dataset.val === config.filter);
+            el.classList.toggle('bg-blue-50', el.dataset.val === config.filter);
+        });
+
+        const lNote = getNoteInfo(config.lowerBound);
+        const uNote = getNoteInfo(config.upperBound);
+        document.getElementById('label-lower').innerText = `${solfege[lNote.solfegeIndex]}${lNote.octave}`;
+        document.getElementById('label-upper').innerText = `${solfege[uNote.solfegeIndex]}${uNote.octave}`;
+    }
+
+    function renderRangePreview() {
+        const n1 = getNoteInfo(config.lowerBound);
+        const n2 = getNoteInfo(config.upperBound);
+        renderStaff('range-preview', [n1, n2], config.clef, 300);
+    }
+
+    function generateNote(excludeStep = null) {
+        let step;
+        let attempts = 0;
+        const range = config.upperBound - config.lowerBound;
+        
+        while (attempts < 500) {
+            step = Math.floor(Math.random() * (range + 1)) + config.lowerBound;
+            
+            if (range > 0 && step === excludeStep) {
+                attempts++;
+                continue;
+            }
+
+            const onLine = isLineNote(step);
+            if (config.filter === 'all') break;
+            if (config.filter === 'line' && onLine) break;
+            if (config.filter === 'space' && !onLine) break;
+            attempts++;
+        }
+        return getNoteInfo(step);
+    }
+
+    function startSession() {
+        initAudio(); 
+        
+        session.active = true;
+        session.currentIndex = 0;
+        session.results = [];
+        
+        session.notes = [];
+        let lastStep = null;
+        for (let i = 0; i < config.sessionSize; i++) {
+            const note = generateNote(lastStep);
+            session.notes.push(note);
+            lastStep = note.step;
+        }
+        
+        document.getElementById('setup-view').classList.add('hidden');
+        document.getElementById('results-view').classList.add('hidden');
+        document.getElementById('practice-view').classList.remove('hidden');
+        document.getElementById('status-bar').classList.remove('hidden');
+        
+        nextQuestion();
+    }
+
+    function nextQuestion() {
+        if (session.currentIndex >= config.sessionSize) {
+            endSession();
+            return;
+        }
+        const currentNote = session.notes[session.currentIndex];
+        renderStaff('main-staff', [currentNote], config.clef, 400);
+        
+        playNote(currentNote.step);
+
+        session.startTime = performance.now();
+        session.attempts = 0;
+        const prog = (session.currentIndex / config.sessionSize) * 100;
+        document.getElementById('progress-bar').style.width = `${prog}%`;
+        document.getElementById('progress-text').innerText = `${session.currentIndex}/${config.sessionSize}`;
+    }
+
+    function checkAnswer(index) {
+        if (!session.active) return;
+        const currentNote = session.notes[session.currentIndex];
+        const feedbackEl = document.getElementById('feedback-display');
+        const latency = performance.now() - session.startTime;
+
+        if (index === currentNote.solfegeIndex) {
+            session.results.push({
+                note: currentNote,
+                latency: Math.round(latency),
+                attempts: session.attempts + 1
+            });
+            feedbackEl.className = "h-2 w-full bg-green-500 animate-pulse";
+            setTimeout(() => feedbackEl.className = "h-2 w-full bg-transparent", 300);
+            session.currentIndex++;
+            nextQuestion();
+        } else {
+            session.attempts++;
+            feedbackEl.className = "h-2 w-full bg-red-500";
+            const btn = document.querySelectorAll('.note-btn')[index];
+            btn.classList.add('wrong-shake', 'border-red-500');
+            setTimeout(() => {
+                btn.classList.remove('wrong-shake', 'border-red-500');
+                feedbackEl.className = "h-2 w-full bg-transparent";
+            }, 400);
+        }
+    }
+
+    function endSession() {
+        session.active = false;
+        document.getElementById('practice-view').classList.add('hidden');
+        document.getElementById('status-bar').classList.add('hidden');
+        document.getElementById('results-view').classList.remove('hidden');
+
+        const totalLatency = session.results.reduce((acc, curr) => acc + curr.latency, 0);
+        const avgTotal = session.results.length > 0 ? totalLatency / session.results.length : 0;
+        document.getElementById('avg-latency').innerText = `${Math.round(avgTotal)}ms`;
+
+        const aggregation = {};
+        session.results.forEach(res => {
+            const s = res.note.step;
+            if (!aggregation[s]) {
+                aggregation[s] = {
+                    note: res.note,
+                    latencies: [],
+                    totalAttempts: 0,
+                    count: 0,
+                    perfectCount: 0
+                };
+            }
+            aggregation[s].latencies.push(res.latency);
+            aggregation[s].totalAttempts += res.attempts;
+            aggregation[s].count += 1;
+            if (res.attempts === 1) aggregation[s].perfectCount += 1;
+        });
+
+        const sortedAggregates = Object.values(aggregation).sort((a, b) => a.note.step - b.note.step);
+
+        const logsBody = document.getElementById('logs-body');
+        logsBody.innerHTML = "";
+        sortedAggregates.forEach(res => {
+            const avgLat = Math.round(res.latencies.reduce((a, b) => a + b, 0) / res.count);
+            const solName = solfege[res.note.solfegeIndex];
+            const octave = res.note.octave;
+            const isLine = isLineNote(res.note.step) ? 'Line' : 'Space';
+            const perfectPct = Math.round((res.perfectCount / res.count) * 100);
+            
+            const row = document.createElement('tr');
+            row.className = "border-b hover:bg-slate-50 transition-colors";
+            
+            row.innerHTML = `
+                <td class="p-4 font-bold text-slate-700">
+                    <div class="flex flex-col">
+                        <span>${solName}${octave}</span>
+                        <span class="text-[10px] font-normal text-slate-400">${res.note.name.toUpperCase()}${octave}</span>
+                    </div>
+                </td>
+                <td class="p-4 text-slate-500 text-xs">${isLine} <span class="text-slate-300 ml-1">(x${res.count})</span></td>
+                <td class="p-4 font-mono text-blue-600 font-bold">${avgLat}ms</td>
+                <td class="p-4">
+                    <div class="flex items-center gap-2">
+                         <div class="w-12 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-green-500" style="width: ${perfectPct}%"></div>
+                         </div>
+                         <span class="text-xs font-bold ${perfectPct === 100 ? 'text-green-600' : perfectPct > 50 ? 'text-slate-600' : 'text-orange-500'}">
+                            ${perfectPct}%
+                        </span>
+                    </div>
+                </td>
+            `;
+            logsBody.appendChild(row);
+        });
+    }
+
+    function resetApp() {
+        document.getElementById('results-view').classList.add('hidden');
+        document.getElementById('setup-view').classList.remove('hidden');
+        updateUI();
+        renderRangePreview();
+    }
+
+    window.onload = () => {
+        lucide.createIcons();
+        updateUI();
+        renderRangePreview();
+    };
+</script>
+</body>
+</html>
